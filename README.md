@@ -14,6 +14,12 @@ Summary:
 - **NPM**: Tested with version 10.2.4
 - **NGINX**: Tested with version 1.27
 
+### Local prerequisites
+
+- Node.js 20.19+, 22.12+ or 24+ (required by Angular 20; also verified with Node 24.21 and npm 11.6).
+- Google Chrome, used by Karma to run the unit tests in headless mode.
+- Port `4200` must be free for the dev server.
+
 ## Getting Started
 
 ### Install dependencies

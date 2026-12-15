@@ -1,0 +1,9 @@
+name: olympic-games
+
+services:
+  front:
+    build: .
+    image: olympic-games-starter:local
+    ports:
+      - "80:80"
+    restart: unless-stopped

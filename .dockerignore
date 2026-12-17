@@ -1,0 +1,23 @@
+# Dependencies and build outputs are recreated inside the image
+node_modules
+dist
+.angular
+.npm
+coverage
+reports
+test-results
+
+# Version control, editors and docs
+.git
+.gitignore
+.gitattributes
+.vscode
+.idea
+*.md
+
+# Deployment files not needed to build the app
+k8s
+values.tpl.yaml
+Dockerfile
+.dockerignore
+docker-compose.yml

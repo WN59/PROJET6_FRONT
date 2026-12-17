@@ -62,7 +62,17 @@ This will create a distributable package containing the compiled code and necess
 
 To deploy application on nginx web server with docker you can use nginx config located in the `nginx` folder. This one configure the root application folder in the `/app` folder.
 
-After building the app copy the `dist/olympic-games-starter` folder to the root application folder in the docker image.
+After building the app copy the `dist/olympic-games-starter/browser` folder (output of Angular's application builder) to the root application folder in the docker image.
+
+### Run with Docker
+
+The `Dockerfile` uses a multi-stage build: a Node 24 stage installs the dependencies with `npm ci` and builds the app, then an Nginx 1.30 stage serves the static files with `nginx/nginx.conf`. The final image contains neither Node nor the sources, and Nginx runs as the non-root `nginx` user.
+
+```bash
+docker compose up -d --build
+```
+
+The application is then available on http://localhost. Check the container health with `docker compose ps` and stop it with `docker compose down`.
 
 ### Publishing to GitLab Registry
 

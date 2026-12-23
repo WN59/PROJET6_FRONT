@@ -50,7 +50,7 @@ Our test suite covers critical components, ensuring stability and reliability.
 
 #### Unified test script
 
-`run-tests.sh` is the same file in the back-end and front-end repositories. It detects the project type (Gradle or npm), checks the required tools, runs the unit tests and collects the JUnit XML reports in `test-results/`. The CI pipeline is meant to use it too.
+`run-tests.sh` is the same file in the back-end and front-end repositories. It detects the project type (Gradle or npm), checks the required tools, runs the unit tests and collects the JUnit XML reports in `test-results/`. The CI workflow uses it too.
 
 ```bash
 ./run-tests.sh
@@ -63,6 +63,16 @@ On Windows, run it from Git Bash. Google Chrome is required, and the dependencie
 | `0` | All tests passed |
 | `1` | At least one test failed |
 | `2` | The tests could not run (missing tool, wrong JDK, compilation error...) |
+
+### Continuous integration
+
+The GitHub Actions workflow `.github/workflows/ci.yml` runs on every pull request and on every push to `main`. It is the same file in the back-end and front-end repositories. In this one, it:
+
+1. sets up Node.js 24 and the npm cache;
+2. runs `./run-tests.sh`;
+3. publishes the JUnit report, visible in the "Test report" check and in the run summary.
+
+The `Tests` job must pass before a pull request can be merged into `main`.
 
 ### Packaging
 

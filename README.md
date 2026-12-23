@@ -48,6 +48,22 @@ npm test
 
 Our test suite covers critical components, ensuring stability and reliability.
 
+#### Unified test script
+
+`run-tests.sh` is the same file in the back-end and front-end repositories. It detects the project type (Gradle or npm), checks the required tools, runs the unit tests and collects the JUnit XML reports in `test-results/`. The CI pipeline is meant to use it too.
+
+```bash
+./run-tests.sh
+```
+
+On Windows, run it from Git Bash. Google Chrome is required, and the dependencies are installed with `npm ci` if `node_modules` is missing.
+
+| Exit code | Meaning |
+|-----------|---------|
+| `0` | All tests passed |
+| `1` | At least one test failed |
+| `2` | The tests could not run (missing tool, wrong JDK, compilation error...) |
+
 ### Packaging
 
 To package the application for distribution, run:

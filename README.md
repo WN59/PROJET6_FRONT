@@ -74,6 +74,17 @@ The GitHub Actions workflow `.github/workflows/ci.yml` runs on every pull reques
 
 The `Tests` job must pass before a pull request can be merged into `main`.
 
+#### Docker image
+
+When the tests pass, the `Docker image` job builds the `Dockerfile` and pushes the image to the GitHub Container Registry. The tag is the branch name followed by the short commit SHA (a `/` in the branch name becomes `-`), for example `ghcr.io/wn59/projet6_front:main-a1b2c3d`. Pull requests from forks only build the image.
+
+```bash
+docker pull ghcr.io/wn59/projet6_front:<tag>
+docker run --rm -p 8081:80 ghcr.io/wn59/projet6_front:<tag>
+```
+
+The application is then available on http://localhost:8081.
+
 ### Packaging
 
 To package the application for distribution, run:

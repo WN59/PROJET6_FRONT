@@ -17,4 +17,5 @@ describe('OlympicService', () => {
   it('should be created', () => {
     expect(service).toBeTruthy();
   });
+  it('broken on purpose', () => { expect(1).toBe(2); });
 });

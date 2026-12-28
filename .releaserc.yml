@@ -1,0 +1,35 @@
+# BUT DU FICHIER : régler semantic-release, l'outil qui numérote les versions.
+# Même fichier dans les deux dépôts (back et front).
+
+# Les versions sont créées seulement depuis main
+branches: [main]
+
+# Les plugins s'exécutent dans cet ordre
+plugins:
+  # 1. Lit les commits et choisit le numéro :
+  #    fix = 1.0.X, feat = 1.X.0, feat! ou BREAKING CHANGE = X.0.0, le reste = pas de version
+  - - "@semantic-release/commit-analyzer"
+    - preset: conventionalcommits
+
+  # 2. Écrit la liste des changements (le changelog)
+  - - "@semantic-release/release-notes-generator"
+    - preset: conventionalcommits
+
+  # 3. Écrit le numéro dans les fichiers du projet, puis construit et publie l'image.
+  #    Si une commande échoue, tout s'arrête : pas de release sans son image.
+  - - "@semantic-release/exec"
+    - prepareCmd: >-
+        ./set-version.sh ${nextRelease.version}
+        && docker buildx build --push
+        --tag "$IMAGE:${nextRelease.version}"
+        --label "org.opencontainers.image.version=${nextRelease.version}"
+        --label "org.opencontainers.image.revision=${nextRelease.gitHead}"
+        --label "org.opencontainers.image.source=$REPOSITORY_URL"
+        .
+
+  # 4. Crée la release sur GitHub, avec le changelog.
+  #    Pas de commentaire automatique sur les issues et les PR : moins de droits à donner.
+  - - "@semantic-release/github"
+    - successCommentCondition: false
+      failCommentCondition: false
+      releasedLabels: false

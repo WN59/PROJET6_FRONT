@@ -85,6 +85,21 @@ docker run --rm -p 8081:80 ghcr.io/wn59/projet6_front:<tag>
 
 The application is then available on http://localhost:8081.
 
+#### Releases
+
+On every push to `main`, once the image is published, the `Release` job runs [semantic-release](https://semantic-release.gitbook.io/). It reads the [Conventional Commits](https://www.conventionalcommits.org/) since the last version and decides the next one:
+
+| Commit on `main` | Release |
+|---|---|
+| `fix: ...` | patch (`1.0.1`) |
+| `feat: ...` | minor (`1.1.0`) |
+| `feat!: ...` or `BREAKING CHANGE:` in the footer | major (`2.0.0`) |
+| `docs:`, `test:`, `ci:`, `chore:`... | none |
+
+Pull requests are squashed, so the pull request title is the commit message that counts.
+
+For each release, `set-version.sh` writes the version in `package.json` and `package-lock.json`, the image `ghcr.io/wn59/projet6_front:<version>` is pushed, then the `v<version>` tag and the GitHub release with its changelog are created. The updated file is not committed: `main` is protected, and the Git tag is the source of truth. The settings are in `.releaserc.yml`.
+
 ### Packaging
 
 To package the application for distribution, run:

@@ -1,20 +1,28 @@
-# Keep this file identical in the back-end and front-end repositories:
-# each step adapts to the project type (Gradle or npm).
+# BUT DU FICHIER : dire à GitHub quoi faire à chaque changement de code.
+#   Job 1 "test"  : lance les tests.
+#   Job 2 "image" : si les tests passent, construit et publie l'image Docker.
+#   Job 3 "release" : sur main, crée la version (1.2.3), le changelog et l'image numérotée.
+# Même fichier dans les deux dépôts (back et front).
+
+# Nom affiché dans l'onglet Actions de GitHub
 name: CI
 
+# --- QUAND démarrer : code arrivé sur main, ou Pull Request ---
 on:
   push:
     branches: [main]
   pull_request:
 
-# A new push on the same pull request cancels the outdated run.
+# --- Deux push de suite sur la même PR : annule l'ancienne exécution ---
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# --- DROITS par défaut : lire le code, rien de plus (sécurité) ---
 permissions:
   contents: read
 
+# --- VARIABLES réutilisées plus bas : versions, registre, nom de l'image ---
 env:
   JAVA_VERSION: "21"
   NODE_VERSION: "24"
@@ -22,20 +30,26 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  # ============ JOB 1 : LES TESTS ============
   test:
     name: Tests
+    # Machine Ubuntu neuve prêtée par GitHub, arrêtée au bout de 10 minutes maximum
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
-      checks: write # publish the test report
+      checks: write # droit de publier le rapport de tests
     steps:
-      # Actions are pinned to a commit: unlike a tag, it cannot be moved.
+      # "uses" = utiliser une action toute faite. "with" = ses réglages.
+      # Le long code est un commit précis : personne ne peut le changer (sécurité).
+
+      # 1. Récupérer le code du dépôt
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      # 2. Installer Java, seulement si gradlew existe (donc pour le back)
       - name: Set up Java and the Gradle cache
         if: hashFiles('gradlew') != ''
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -44,6 +58,8 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           cache: gradle
 
+      # 3. Installer Node, seulement si package-lock.json existe (donc pour le front)
+      #    cache : garde les téléchargements pour aller plus vite la fois suivante
       - name: Set up Node.js and the npm cache
         if: hashFiles('package-lock.json') != ''
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -51,11 +67,13 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
 
+      # 4. Lancer les tests avec notre script ("run" = lancer une commande)
       - name: Run the tests
         run: ./run-tests.sh
 
+      # 5. Afficher le rapport de tests dans la Pull Request
       - name: Publish the test report
-        if: ${{ !cancelled() }} # also when the tests failed
+        if: ${{ !cancelled() }} # même si les tests ont échoué
         uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
         with:
           report_paths: test-results/*.xml
@@ -63,26 +81,31 @@ jobs:
           include_passed: true
           detailed_summary: true
 
+  # ============ JOB 2 : L'IMAGE DOCKER ============
   image:
     name: Docker image
-    needs: test # never build or publish an image when the tests failed
+    needs: test # attend que les tests réussissent, sinon ce job est sauté
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
-      packages: write # push to the GitHub Container Registry
+      packages: write # droit de publier une image
     env:
-      # Pull requests from forks get a read-only token: build the image, do not push it.
+      # Publier seulement si le code vient de notre dépôt, pas d'une copie (fork)
       PUSH_IMAGE: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
+      # 1. Récupérer le code (c'est une nouvelle machine, elle est vide)
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      # 2. Préparer l'outil qui construit les images Docker
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # 3. Se connecter à ghcr.io, l'entrepôt d'images de GitHub
+      #    GITHUB_TOKEN = badge temporaire créé par GitHub, aucun mot de passe à gérer
       - name: Log in to the registry
         if: env.PUSH_IMAGE == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -91,17 +114,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # 4. Préparer l'étiquette de l'image
       - name: Compute the image tag and labels
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         env:
-          # On a pull request, use the pushed commit instead of the temporary merge commit.
+          # Sur une PR, utiliser notre commit et pas le commit de fusion temporaire
           DOCKER_METADATA_PR_HEAD_SHA: "true"
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # <branch>-<short commit SHA>, for example main-a1b2c3d
+          # Étiquette = branche + numéro du commit, par exemple main-a1b2c3d
           tags: type=raw,value=${{ github.head_ref || github.ref_name }}-{{sha}}
 
+      # 5. Construire l'image avec le Dockerfile, puis la publier
+      #    cache : réutilise les couches déjà construites pour aller plus vite
       - name: Build and push the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -111,3 +137,56 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # ============ JOB 3 : LA VERSION ============
+  release:
+    name: Release
+    needs: image # attend que l'image soit construite et publiée
+    if: github.event_name == 'push' # seulement après un merge sur main, jamais sur une PR
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # droit de créer le tag Git et la release
+      packages: write # droit de publier l'image numérotée
+    steps:
+      # 1. Récupérer le code avec TOUT l'historique (fetch-depth: 0) :
+      #    semantic-release relit les commits depuis la dernière version
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 2. Installer Node 26, demandé par semantic-release (pas par nos applications)
+      - name: Set up Node.js for semantic-release
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      # 3. Préparer Docker et se connecter à ghcr.io, comme dans le job 2
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to the registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 4. Lancer semantic-release, réglé par le fichier .releaserc.yml
+      #    npx télécharge l'outil sans l'ajouter aux dépendances du projet
+      #    ${IMAGE_NAME,,} = en minuscules, obligatoire pour Docker
+      - name: Create the release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          NPM_CONFIG_IGNORE_SCRIPTS: "true" # sécurité : aucun script d'installation
+        run: |
+          export IMAGE="${REGISTRY}/${IMAGE_NAME,,}"
+          npx --yes \
+            --package semantic-release@26.0.3 \
+            --package @semantic-release/exec@8.0.1 \
+            --package conventional-changelog-conventionalcommits@10.4.3 \
+            semantic-release
